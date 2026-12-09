@@ -1,13 +1,88 @@
 # ROBOT-SEMBRADOR-AUTOMATICO
-Prototipo de robot sembrador autónomo basado en ESP32. Proyecto práctico que aplica lo aprendido en Métodos Numéricos
-El presente proyecto consiste en el diseño y construcción de un Carro Sembrador Automático, un prototipo robótico capaz de desplazarse por un terreno, perforar el suelo y depositar semillas de manera ordenada y sin intervención humana constante. El objetivo principal de esta iniciativa es llevar los conceptos teóricos del curso de Métodos Numéricos hacia una aplicación física y tangible, demostrando cómo el cálculo matemático permite controlar con exactitud un mecanismo real.
+# 🌱 ROBOT SEMBRADOR AUTOMÁTICO
 
-¿Cómo nace el proyecto?
+**Prototipo de robot sembrador autónomo basado en ESP32 que aplica los Métodos Numéricos a un problema real de automatización agrícola.**
 
-La idea surge al observar dos realidades muy claras: por un lado, el trabajo manual de sembrar en la agricultura suele ser repetitivo, agotador y poco uniforme en cuanto a la distancia y profundidad de cada semilla; por otro, en las clases de ingeniería muchas veces vemos ecuaciones y algoritmos en papel sin llegar a notar su impacto directo en el mundo físico. Por ello, decidimos unir ambos mundos creando una máquina accesible que resolviera un problema práctico de automatización, utilizando las herramientas matemáticas del curso como el "cerebro" que le da precisión a sus movimientos.
+---
 
-Desarrollo del prototipo
+## 📋 Datos del proyecto
 
-Para la construcción del robot utilizamos componentes electrónicos y mecánicos accesibles, teniendo como controlador principal una placa ESP32. Esta se encarga de coordinar tres tareas fundamentales en secuencia: el avance mediante cuatro ruedas con motorreductores, la perforación vertical a través de un sistema de tornillo sin fin con una broca, y la caída controlada de las semillas desde una tolva accionada por un servomotor. Además, incorporamos una pantalla LCD para visualizar en todo momento en qué etapa del proceso se encuentra el equipo.
+| | |
+|---|---|
+| **Asignatura** | Métodos Numéricos |
+| **Grupo** | G1 |
+| **Integrantes** | 1. Ayala Carrión, Fernando Edwin (25190045)<br>2. Bullon Leon, Jonathan (26190310)<br>3. Chuquillanqui Espinoza, Diego Manuel (25190220) |
+| **Escuela Profesional** | Ingeniería Eléctrica |
+| **Institución** | Universidad Nacional Mayor de San Marcos |
+| **Línea de aplicación** | Automatización Agrícola, Sensórica y Computación Científica |
+| **Fecha y lugar** | Lima, Perú – Noviembre de 2026 |
 
-Sin embargo, armar el robot fue solo la primera parte; el verdadero reto fue lograr que trabajara con exactitud. Como los motores no siempre responden de forma ideal ante el peso o las irregularidades del suelo, realizamos varias pruebas experimentales midiendo tiempos, distancias y profundidades. Con esos datos aplicamos técnicas de Métodos Numéricos —como interpolación y ajuste de curvas— para obtener las ecuaciones que nos permitieron calibrar el código, logrando que el robot avance la distancia exacta y perfore a la profundidad adecuada antes de soltar cada semilla.
+---
+
+## 🎯 ¿De qué trata el proyecto?
+
+El **Robot Sembrador Automático** es un vehículo de cuatro ruedas capaz de desplazarse por un terreno, **medir la humedad del suelo, regar si hace falta, perforar y depositar una semilla** en cada punto, de forma ordenada y sin intervención humana constante.
+
+Su objetivo principal es llevar los conceptos del curso de **Métodos Numéricos** a una aplicación física y tangible: demostrar cómo el cálculo matemático permite **controlar con exactitud un mecanismo real**.
+
+## 💡 ¿Cómo nace la idea?
+
+La idea surge al observar dos realidades:
+
+- **En el campo:** sembrar a mano es un trabajo repetitivo, agotador y poco uniforme en la distancia y la profundidad de cada semilla.
+- **En el aula:** en las clases de ingeniería solemos ver ecuaciones y algoritmos en papel sin notar su impacto directo en el mundo físico.
+
+Decidimos unir ambos mundos creando una máquina accesible que resuelve un problema práctico, usando las herramientas matemáticas del curso como el **"cerebro"** que da precisión a sus movimientos.
+
+## 🔧 Desarrollo del prototipo
+
+Usamos componentes electrónicos y mecánicos accesibles. El controlador principal es una placa **ESP32**, que coordina en secuencia las siguientes tareas:
+
+| Tarea | Cómo se realiza |
+|---|---|
+| 🚗 **Avance** | Cuatro ruedas todo terreno con motorreductores DC |
+| 💧 **Medición y riego** | Sensor de humedad del suelo y mini bomba de agua sumergible |
+| 🔩 **Perforación** | Taladro con broca y elevador vertical de tornillo sin fin (husillo) |
+| 🌰 **Siembra** | Caída controlada de la semilla desde una tolva accionada por un servomotor |
+| 📟 **Información** | Pantalla LCD 16×2 que muestra la etapa del proceso en todo momento |
+
+**Otros componentes:** 2 módulos puente H L298N, convertidor reductor de voltaje (Buck), 3 baterías de litio, pulsador de inicio e interruptor general.
+
+## 🔁 Secuencia de funcionamiento
+
+1. Se presiona el **pulsador** y el robot avanza.
+2. Se detiene y **mide la humedad** del suelo.
+3. Si es insuficiente, **riega**, espera y vuelve a medir.
+4. **Baja el taladro**, perfora y sube.
+5. La tolva **suelta una semilla** y se cierra.
+6. El robot **avanza** al siguiente punto y repite el ciclo hasta completar el número de semillas.
+
+## 📐 ¿Dónde están los Métodos Numéricos?
+
+Armar el robot fue solo la primera parte; el verdadero reto fue lograr que trabajara con **exactitud**. Como los motores no siempre responden de forma ideal ante el peso o las irregularidades del suelo, realizamos pruebas experimentales **midiendo tiempos, distancias y profundidades**. Con esos datos aplicamos técnicas del curso para obtener las ecuaciones que nos permitieron calibrar el código:
+
+| Tema del curso | Aplicación en el robot |
+|---|---|
+| **Errores y propagación** | Resolución del ADC y error en distancia, profundidad y posición final |
+| **Interpolación** | Calibración del sensor de humedad (lectura → % de humedad) |
+| **Ajuste de curvas (mínimos cuadrados)** | Ecuación de calibración y relación tiempo–distancia |
+| **Sistemas lineales (Gauss)** | Resolución de las ecuaciones normales del ajuste |
+| **Raíces de ecuaciones** | Valor de lectura que corresponde al umbral de siembra |
+| **Integración numérica** | Distancia recorrida y volumen de agua del riego |
+| **Derivación numérica** | Velocidad a partir de la posición |
+| **Ecuaciones diferenciales** | Arranque del motor y respuesta de la humedad al riego |
+
+Gracias a ello, el robot **avanza la distancia exacta y perfora a la profundidad adecuada** antes de soltar cada semilla.
+
+## 📁 Contenido del repositorio
+
+| Archivo | Descripción |
+|---|---|
+| `INFORME FINAL.pdf` | Informe final del proyecto (curso de Métodos Numéricos) |
+| `INFORME MEDIO.pdf` | Informe de avance |
+| `PRESENTACION ROBOT SEMBRADOR` | Presentación del proyecto |
+| `CODIGO ESP32` | Código del firmware para el ESP32 |
+
+---
+
+<p align="center"><i>Universidad Nacional Mayor de San Marcos · Facultad de Ingeniería Electrónica y Eléctrica · Lima, Perú</i></p>
