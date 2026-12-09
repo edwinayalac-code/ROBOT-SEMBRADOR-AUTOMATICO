@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laboratorio del Robot Sembrador | Métodos Numéricos</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js">
+// Simulación visual del desplazamiento a partir de la configuración y los registros.
+let robotRAF=null, robotRunning=false, robotStart=0, robotElapsed=0, robotDistance=0, robotDuration=0, robotMaxDistance=0;
+function robotConfig(){
+ const cfgSpeed=Math.max(.01,Number($("speed").value)||.25);
+ const cfgTarget=Math.max(.1,Number($("target").value)||5);
+ const cfgSpacing=Math.max(.01,Number($("spacing").value)||20)/100;
+ const cfgFlow=Math.max(0,Number($("flow").value)||0);
+ const selectedRows=selected();
+ const measured=selectedRows.filter(r=>Number.isFinite(r.d)&&Number.isFinite(r.t));
+ const hasMeasured=measured.length>=2;
+ const maxMeasured=hasMeasured?Math.max(...measured.map(r=>r.d)):0;
+ const maxDistance=maxMeasured>0?maxMeasured:cfgTarget;
+ const duration=hasMeasured?Math.max(measured[measured.length-1].t,0.1):maxDistance/cfgSpeed;
+ return {cfgSpeed,cfgTarget,cfgSpacing,cfgFlow,measured,hasMeasured,maxDistance,duration};
+}
+function positionFromTime(t,c){
+ if(c.hasMeasured){
+  const m=c.measured;
+  if(t<=m[0].t)return m[0].d;
+  for(let i=0;i<m.length-1;i++){
+   if(t<=m[i+1].t){let f=(t-m[i].t)/(m[i+1].t-m[i].t||1);return m[i].d+f*(m[i+1].d-m[i].d);}
+  }
+  return m[m.length-1].d;
+ }
+ return Math.min(c.maxDistance,c.cfgSpeed*t);
+}
+function renderRobot(t){
+ const c=robotConfig();
+ const stage=$("robotStage"), robot=$("robot");
+ const d=positionFromTime(t,c);
+ const pct=Math.max(0,Math.min(1,d/(c.maxDistance||1)));
+ robot.style.left=`calc(${5+pct*82}% - 56px)`;
+ $("robotProgress").style.width=(pct*100)+"%";
+ $("robotReadout").textContent=`Distancia: ${fmt(d,2)} m · Tiempo: ${fmt(t,2)} s`;
+ const seedCount=Math.floor(d/c.cfgSpacing);
+ ["seed1","seed2","seed3","seed4"].forEach((id,i)=>{let el=$(id);el.style.opacity=seedCount>i?"1":"0";});
+ const watering=c.cfgFlow>0 && robotRunning;
+ ["water1","water2","water3"].forEach((id,i)=>{let el=$(id);el.style.opacity=watering && (Math.floor(t*3)+i)%3===0?"1":"0";});
+ if(t>=c.duration){robotRunning=false;robotRAF=null;$("robotState").textContent="Estado: recorrido completado";$("startRobot").disabled=false;return;}
+}
+function robotFrame(ts){
+ if(!robotRunning)return;
+ if(!robotStart)robotStart=ts-robotElapsed*1000;
+ robotElapsed=(ts-robotStart)/1000;
+ const c=robotConfig();
+ const t=c.hasMeasured?Math.min(robotElapsed,c.duration):Math.min(robotElapsed,c.maxDistance/c.cfgSpeed);
+ renderRobot(t);
+ if(robotRunning)robotRAF=requestAnimationFrame(robotFrame);
+}
+$("startRobot").onclick=()=>{
+ if(robotRunning)return;
+ const c=robotConfig();
+ if(c.maxDistance<=0){alert("Configura una distancia objetivo mayor que cero o carga mediciones válidas.");return;}
+ if(robotElapsed>=c.duration)robotElapsed=0;
+ robotRunning=true;robotStart=0;$("robotState").textContent=c.hasMeasured?"Estado: siguiendo registros de sensores":"Estado: simulando con parámetros configurados";
+ $("startRobot").disabled=true;robotRAF=requestAnimationFrame(robotFrame);
+};
+$("pauseRobot").onclick=()=>{if(robotRunning){robotRunning=false;if(robotRAF)cancelAnimationFrame(robotRAF);robotRAF=null;$("robotState").textContent="Estado: pausado";$("startRobot").disabled=false;}};
+$("resetRobot").onclick=()=>{robotRunning=false;if(robotRAF)cancelAnimationFrame(robotRAF);robotRAF=null;robotElapsed=0;robotStart=0;renderRobot(0);$("robotState").textContent="Estado: listo para iniciar";$("startRobot").disabled=false;};
+const oldAnalyze=analyze;
+analyze=function(){oldAnalyze();if(typeof renderRobot==="function"&&!robotRunning){robotElapsed=0;renderRobot(0);$("robotState").textContent="Estado: parámetros actualizados";}};
+
+</script>
+<style>
+:root{--bg:#eaf0e8;--card:#fdfefb;--ink:#173126;--muted:#617469;--blue:#17633f;--teal:#a6c96a;--line:#d5e1d5;--soft:#e5f0e5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,Segoe UI,Arial,sans-serif}
+header{background:linear-gradient(120deg,#092b1d,#0d4930 58%,#17633f);color:white;padding:42px 20px;border-bottom:5px solid #a6c96a}
+.wrap{max-width:1120px;margin:auto;padding:0 18px}header .eyebrow{font-size:12px;letter-spacing:2px;font-weight:700;color:#c6e5b9}h1{font-size:clamp(27px,4vw,40px);line-height:1.15;margin:10px 0}header p{max-width:760px;color:#e0eee2;margin:10px 0 0}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.tag{border:1px solid #b9d9c055;border-radius:99px;padding:5px 11px;font-size:12px}
+main{padding:26px 0 60px}.section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:23px;margin:17px 0;box-shadow:0 5px 20px #1b31500a}
+.num{color:var(--blue);font-weight:800;font-size:12px;letter-spacing:1.5px}h2{font-size:21px;margin:3px 0 4px}h3{font-size:15px;margin:0 0 12px}.sub{color:var(--muted);margin:0 0 17px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.field label{display:block;font-size:12px;font-weight:700;color:#42604c;margin-bottom:5px}.field input,.field select{width:100%;padding:11px 12px;border:1px solid #cbdacb;border-radius:9px;font:inherit;background:#fff;color:var(--ink)}
+button,.filebtn{border:0;border-radius:9px;padding:11px 15px;font-weight:700;cursor:pointer;font:inherit}.primary{background:var(--blue);color:white}.secondary{background:var(--soft);color:var(--blue)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.filebtn{display:inline-block;background:var(--soft);color:var(--blue)}input[type=file]{display:none}
+.note{background:#f1f6ef;border:1px solid var(--line);padding:12px 14px;border-radius:10px;color:#526078;font-size:13px;margin-top:13px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.metric{background:#f7f9fd;border:1px solid var(--line);border-radius:12px;padding:14px}.metric small{color:var(--muted);display:block}.metric strong{font-size:22px;display:block;margin-top:4px;color:#17633f}
+.chartgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.chartbox{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px;height:320px}.chartbox canvas{max-height:260px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#f1f6ef;color:#42604c}
+.pill{display:inline-block;padding:3px 8px;border-radius:99px;background:#e4f2df;color:#17633f;font-size:11px;font-weight:700}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:15px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}.chartgrid{grid-template-columns:1fr}}
+@media(max-width:480px){.grid,.grid.two{grid-template-columns:1fr}.section{padding:17px}.metrics{grid-template-columns:1fr 1fr}}
+
+.identity{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-top:22px;max-width:900px}
+.identity div{padding:12px 14px;border:1px solid #ffffff35;background:#ffffff12;border-radius:11px}
+.identity small{display:block;font-size:10px;letter-spacing:1.2px;color:#c6e5b9;font-weight:800}
+.identity strong{display:block;font-size:14px;margin:3px 0}
+.identity span{font-size:12px;color:#d6ead7}
+.robot-stage{position:relative;overflow:hidden;border-radius:14px;background:linear-gradient(#d8edcf 0 60%,#86aa62 60% 100%);height:260px;border:1px solid #cbdacb}
+.robot-stage:before{content:"";position:absolute;left:0;right:0;top:60%;height:3px;background:#668c49}
+.field-lines{position:absolute;left:0;right:0;bottom:0;height:40%;background:repeating-linear-gradient(0deg,transparent 0 24px,#70954f 25px 27px)}
+.robot{position:absolute;left:5%;top:42%;width:112px;height:88px;transform:translateX(0);transition:none;z-index:3}
+.robot-body{position:absolute;left:12px;top:18px;width:88px;height:42px;border-radius:14px 14px 9px 9px;background:#174b32;border:4px solid #0c3222;box-shadow:0 7px 0 #416d3e}
+.robot-top{position:absolute;left:37px;top:4px;width:40px;height:19px;border-radius:8px 8px 2px 2px;background:#a6c96a;border:3px solid #174b32}
+.robot-sensor{position:absolute;left:51px;top:-3px;width:12px;height:12px;border-radius:50%;background:#e9f5a6;border:3px solid #174b32}
+.wheel{position:absolute;top:54px;width:25px;height:25px;border-radius:50%;background:#26342a;border:5px solid #91a28b}
+.wheel.left{left:17px}.wheel.right{right:17px}
+.seed-drop{position:absolute;width:8px;height:8px;border-radius:50%;background:#67472b;bottom:18px;opacity:0}
+.water-drop{position:absolute;width:8px;height:12px;background:#3b9ad2;border-radius:70% 30% 65% 35%;bottom:14px;opacity:0}
+.robot-status{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:13px;color:#52695a;font-size:13px}
+.progress-track{height:9px;background:#e4ebdf;border-radius:99px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,#17633f,#a6c96a);transition:width .15s}
+@media(max-width:700px){.identity{grid-template-columns:1fr}.robot-stage{height:220px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="eyebrow">UNIVERSIDAD NACIONAL MAYOR DE SAN MARCOS</div>
+<h1>Robot sembrador automatizado</h1>
+<p>Proyecto aplicativo del curso de Métodos Numéricos. Análisis del desplazamiento, la siembra y el riego mediante sensores, modelos matemáticos y métodos numéricos.</p>
+<div class="tags"><span class="tag">Facultad de Ingeniería Electrónica y Eléctrica</span><span class="tag">Grupo G1</span><span class="tag">Año 2026</span></div>
+<div class="identity">
+  <div><small>ESTUDIANTE</small><strong>Ayala Carrión Edwin Fernando</strong><span>25190045</span></div>
+  <div><small>DOCENTE</small><strong>Josué Miranda</strong></div>
+  <div><small>CURSO</small><strong>Métodos Numéricos</strong></div>
+</div>
+</div></header>
+<main class="wrap">
+<section class="section">
+<div class="num">01 · DATOS DEL PROYECTO</div><h2>Cargar mediciones</h2>
+<p class="sub">Importa datos del prototipo o de una simulación en formato CSV. También puedes probar el laboratorio con datos demostrativos.</p>
+<div class="actions"><label class="filebtn" for="csvFile">↑ Seleccionar archivo CSV</label><input id="csvFile" type="file" accept=".csv,text/csv"><button class="secondary" id="demoBtn">Cargar ejemplo demostrativo</button><button class="secondary" id="sampleBtn">Descargar CSV de ejemplo</button></div>
+<div class="note">Formato recomendado: <b>origen,tiempo_s,distancia_m,velocidad_m_s,humedad_pct,caudal_ml_min</b>. El origen debe ser <b>fisico</b> o <b>simulacion</b>. Los datos demostrativos son sintéticos y no representan mediciones reales del prototipo. En el robot real, las lecturas pueden proceder de sensores de distancia/odometría, humedad del suelo y caudal de agua.</div>
+<p id="status" class="sub" style="margin:14px 0 0">Todavía no hay datos cargados.</p>
+</section>
+
+<section class="section">
+<div class="num">02 · PARÁMETROS DEL ROBOT</div><h2>Configuración y selección</h2><p class="sub">Modifica los valores de acuerdo con las características de tu robot sembrador.</p>
+<div class="grid">
+<div class="field"><label>Velocidad nominal (m/s)</label><input id="speed" type="number" min="0.01" step="0.01" value="0.25"></div>
+<div class="field"><label>Separación entre semillas (cm)</label><input id="spacing" type="number" min="1" step="1" value="20"></div>
+<div class="field"><label>Caudal de agua (mL/min)</label><input id="flow" type="number" min="0" step="1" value="120"></div>
+<div class="field"><label>Distancia objetivo (m)</label><input id="target" type="number" min="0.1" step="0.1" value="5"></div>
+<div class="field"><label>Tiempo para interpolar (s)</label><input id="interpTime" type="number" min="0" step="0.5" value="5"></div>
+<div class="field"><label>Origen de datos</label><select id="origin"><option value="todos">Todos</option><option value="fisico">Prototipo físico</option><option value="simulacion">Simulación</option></select></div>
+<div class="field"><label>Número de puntos para Lagrange</label><select id="nodes"><option>3</option><option selected>4</option><option>5</option></select></div>
+<div class="field"><label>Intervalo de análisis</label><select id="phase"><option value="todos">Registro completo</option><option value="inicio">Primer tramo</option><option value="final">Último tramo</option></select></div>
+</div><div class="actions"><button class="primary" id="analyzeBtn">Actualizar análisis y gráficas</button></div>
+<div class="note" id="modelNote">Modelo ideal: tiempo = distancia / velocidad; cantidad estimada de semillas = distancia / separación; volumen de agua = caudal × tiempo. Los sensores entregan las mediciones que alimentan los métodos numéricos.</div>
+</section>
+
+<section class="section">
+<div class="num">03 · MODELO DE OPERACIÓN</div><h2>Estimación del recorrido y recursos</h2>
+<p class="sub">Estimaciones calculadas a partir de los parámetros configurados.</p>
+<div class="metrics">
+<div class="metric"><small>Tiempo para recorrer objetivo</small><strong id="mTime">—</strong><small>segundos</small></div>
+<div class="metric"><small>Semillas estimadas</small><strong id="mSeeds">—</strong><small>unidades aproximadas</small></div>
+<div class="metric"><small>Agua requerida</small><strong id="mWater">—</strong><small>mililitros</small></div>
+<div class="metric"><small>Velocidad nominal</small><strong id="mSpeed">—</strong><small>metros por segundo</small></div>
+</div>
+<div class="note">Estas cifras son estimaciones ideales. En el terreno real pueden variar por deslizamiento de ruedas, irregularidades del suelo, interrupciones de siembra y variaciones del caudal.</div>
+</section>
+
+<section class="section">
+<div class="num">04 · COMPARACIÓN DE RESULTADOS</div><h2>Desplazamiento y variables del proceso</h2><p class="sub">Compara la distancia recorrida, la velocidad y la humedad registrada en el tiempo.</p>
+<div class="chartgrid"><div class="chartbox"><h3>Distancia vs. tiempo</h3><canvas id="distanceChart"></canvas></div><div class="chartbox"><h3>Velocidad vs. tiempo</h3><canvas id="speedChart"></canvas></div><div class="chartbox"><h3>Humedad del suelo vs. tiempo</h3><canvas id="moistureChart"></canvas></div><div class="chartbox"><h3>Caudal de riego vs. tiempo</h3><canvas id="flowChart"></canvas></div></div>
+</section>
+
+<section class="section">
+<div class="num">05 · INTERPOLACIÓN NUMÉRICA</div><h2>Estimación de la posición del robot</h2><p class="sub">Estima la distancia recorrida en un instante intermedio usando interpolación lineal y polinomio de Lagrange a partir de los datos seleccionados.</p>
+<div class="metrics" style="grid-template-columns:repeat(2,1fr)"><div class="metric"><small>Interpolación lineal</small><strong id="linearResult">—</strong><small>metros</small></div><div class="metric"><small>Polinomio de Lagrange</small><strong id="lagrangeResult">—</strong><small>metros</small></div></div>
+<div class="note" id="interpExplain">Carga datos y actualiza el análisis para obtener resultados.</div>
+</section>
+
+<section class="section">
+<div class="num">06 · BÚSQUEDA DE RAÍCES</div><h2>Tiempo para alcanzar la distancia objetivo</h2><p class="sub">Se busca la raíz de f(t) = d(t) − distancia objetivo. Se comparan bisección y secante sobre el modelo lineal definido por la velocidad nominal.</p>
+<div class="metrics" style="grid-template-columns:repeat(2,1fr)"><div class="metric"><small>Método de bisección</small><strong id="bisectResult">—</strong><small>segundos</small></div><div class="metric"><small>Método de la secante</small><strong id="secantResult">—</strong><small>segundos</small></div></div>
+<div class="note">La estimación teórica se obtiene con d(t) = v · t. La comparación con datos medidos permite observar diferencias entre el modelo ideal y el comportamiento real.</div>
+</section>
+
+<section class="section">
+<div class="num">07 · DERIVACIÓN E INTEGRACIÓN</div><h2>Velocidad instantánea y distancia acumulada</h2><p class="sub">La derivada de la posición aproxima la velocidad. La integración numérica de la velocidad estima la distancia recorrida; la integración del caudal estima el volumen de agua utilizado.</p>
+<div class="metrics" style="grid-template-columns:repeat(3,1fr)"><div class="metric"><small>Velocidad calculada promedio</small><strong id="derivResult">—</strong><small>m/s</small></div><div class="metric"><small>Distancia (trapecios)</small><strong id="trapResult">—</strong><small>metros</small></div><div class="metric"><small>Agua acumulada (trapecios)</small><strong id="waterResult">—</strong><small>mililitros</small></div></div>
+<div class="note" id="integrationExplain">Se requieren al menos dos mediciones con tiempos crecientes. Si los datos de velocidad o caudal no están disponibles, se estimarán con los parámetros del modelo cuando sea posible.</div>
+</section>
+
+<section class="section">
+<div class="num">08 · DATOS PROCESADOS Y EXPORTACIÓN</div><h2>Registro de mediciones</h2><p class="sub">Revisa las muestras utilizadas y descarga el resumen del análisis.</p>
+<div class="actions"><button class="secondary" id="exportBtn">Descargar resumen CSV</button></div>
+<div style="overflow-x:auto;margin-top:14px"><table><thead><tr><th>Origen</th><th>Tiempo (s)</th><th>Distancia (m)</th><th>Velocidad (m/s)</th><th>Humedad (%)</th><th>Caudal (mL/min)</th></tr></thead><tbody id="dataBody"><tr><td colspan="6">No hay datos cargados.</td></tr></tbody></table></div>
+</section>
+
+<section class="section">
+<div class="num">09 · SIMULACIÓN VISUAL DEL PROTOTIPO</div>
+<h2>Movimiento del robot sembrador</h2>
+<p class="sub">El robot recorre una parcela virtual. La velocidad y la distancia objetivo provienen de la configuración; si cargas registros, la trayectoria utiliza las distancias medidas. La caída de semillas se representa según la separación configurada y el riego según el caudal.</p>
+<div class="robot-stage" id="robotStage">
+  <div class="field-lines"></div>
+  <div class="robot" id="robot">
+    <div class="robot-top"></div><div class="robot-sensor"></div><div class="robot-body"></div>
+    <div class="wheel left"></div><div class="wheel right"></div>
+  </div>
+  <div class="seed-drop" id="seed1" style="left:20%"></div><div class="seed-drop" id="seed2" style="left:40%"></div><div class="seed-drop" id="seed3" style="left:60%"></div><div class="seed-drop" id="seed4" style="left:80%"></div>
+  <div class="water-drop" id="water1" style="left:25%"></div><div class="water-drop" id="water2" style="left:50%"></div><div class="water-drop" id="water3" style="left:75%"></div>
+</div>
+<div class="robot-status"><span id="robotState">Estado: listo para iniciar</span><span id="robotReadout">Distancia: 0.00 m · Tiempo: 0.00 s</span></div>
+<div class="progress-track"><div class="progress-fill" id="robotProgress"></div></div>
+<div class="actions"><button class="primary" id="startRobot">▶ Iniciar recorrido</button><button class="secondary" id="pauseRobot">Ⅱ Pausar</button><button class="secondary" id="resetRobot">↺ Reiniciar</button></div>
+<div class="note" id="robotExplanation">La animación es una representación didáctica del comportamiento esperado. No controla el robot físico. En una implementación real, los sensores de odometría, humedad y caudal alimentarían el sistema de adquisición de datos.</div>
+</section>
+<footer>Universidad Nacional Mayor de San Marcos · Facultad de Ingeniería Electrónica y Eléctrica · 2026</footer>
+</main>
+<script>
+let rows=[], charts={};
+const $=id=>document.getElementById(id);
+const fmt=(x,n=4)=>Number.isFinite(x)?x.toFixed(n):"—";
+function csvParse(text){
+ const lines=text.trim().split(/\r?\n/); if(lines.length<2)throw Error("El CSV no contiene filas de datos.");
+ const headers=lines.shift().split(",").map(x=>x.trim().toLowerCase());
+ const required=["tiempo_s","distancia_m"];
+ for(const h of required)if(!headers.includes(h))throw Error("Falta la columna obligatoria: "+h);
+ return lines.map(line=>{const vals=line.split(",");let o={};headers.forEach((h,i)=>o[h]=vals[i]?.trim());return {origin:(o.origen||"fisico").toLowerCase(),t:+o.tiempo_s,d:+o.distancia_m,v:o.velocidad_m_s===""||o.velocidad_m_s==null?null:+o.velocidad_m_s,h:o.humedad_pct===""||o.humedad_pct==null?null:+o.humedad_pct,q:o.caudal_ml_min===""||o.caudal_ml_min==null?null:+o.caudal_ml_min};}).filter(r=>Number.isFinite(r.t)&&Number.isFinite(r.d)).sort((a,b)=>a.t-b.t);
+}
+function demo(){
+ rows=[];
+ for(const origin of ["fisico","simulacion"]){for(let i=0;i<=12;i++){let t=i*2;let v=origin==="fisico"?.23+.025*Math.sin(i*.65):.25;let d=origin==="fisico"?.23*t+.025*Math.sin(i*.65)*t:.25*t;rows.push({origin,t,d,v,h:origin==="fisico"?22+1.5*i+2*Math.sin(i*.5):22+1.25*i,q:origin==="fisico"?112+5*Math.sin(i*.6):120});}}
+ $("status").innerHTML='<span class="pill">Ejemplo cargado</span> 26 registros sintéticos: prototipo físico simulado y modelo de referencia.'; analyze();
+}
+function selected(){let o=$("origin").value;let a=rows.filter(r=>o==="todos"||r.origin===o);let p=$("phase").value;if(p==="inicio")a=a.slice(0,Math.max(2,Math.ceil(a.length/2)));if(p==="final")a=a.slice(Math.floor(a.length/2));return a.sort((x,y)=>x.t-y.t);}
+function lagrange(x,pts){let y=0;for(let i=0;i<pts.length;i++){let term=pts[i].d;for(let j=0;j<pts.length;j++)if(i!==j){let den=pts[i].t-pts[j].t;if(den===0)return NaN;term*=((x-pts[j].t)/den);}y+=term;}return y;}
+function linear(x,a){if(!a.length)return NaN;for(let i=0;i<a.length-1;i++){if(x>=a[i].t&&x<=a[i+1].t){let k=(x-a[i].t)/(a[i+1].t-a[i].t);return a[i].d+k*(a[i+1].d-a[i].d);}}if(x<a[0].t)return a[0].d;if(x>a[a.length-1].t)return a[a.length-1].d;return NaN;}
+function bisect(f,a,b){let fa=f(a),fb=f(b);if(fa*fb>0)return NaN;for(let i=0;i<100;i++){let m=(a+b)/2,fm=f(m);if(Math.abs(fm)<1e-9)return m;if(fa*fm<=0){b=m;fb=fm}else{a=m;fa=fm}}return (a+b)/2;}
+function secant(f,x0,x1){for(let i=0;i<100;i++){let f0=f(x0),f1=f(x1);if(Math.abs(f1)<1e-9)return x1;if(Math.abs(f1-f0)<1e-12)return NaN;let x2=x1-f1*(x1-x0)/(f1-f0);x0=x1;x1=x2;}return x1;}
+function trap(x,y){let s=0;for(let i=0;i<x.length-1;i++)s+=(x[i+1]-x[i])*(y[i+1]+y[i])/2;return s;}
+function chart(id,label,datasets,yLabel){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type:"line",data:{datasets:datasets.map(ds=>({label:ds.label,data:ds.data.map(r=>({x:r.t,y:r.val})),borderColor:ds.color,backgroundColor:ds.color,tension:.2,pointRadius:2,fill:false}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}},scales:{x:{type:"linear",title:{display:true,text:"Tiempo (s)"}},y:{title:{display:true,text:yLabel}}}}});}
+function analyze(){
+ let v0=+$("speed").value, spacing=+$("spacing").value/100, flow0=+$("flow").value, target=+$("target").value, ti=+$("interpTime").value;
+ if(!(v0>0&&spacing>0&&flow0>=0&&target>0)){alert("Revisa los parámetros: deben ser valores positivos.");return;}
+ $("mTime").textContent=fmt(target/v0,2);$("mSeeds").textContent=Math.floor(target/spacing)+1;$("mWater").textContent=fmt(flow0*(target/v0)/60,2);$("mSpeed").textContent=fmt(v0,3);
+ let a=selected();
+ if(!a.length){$("status").textContent="No hay registros para el filtro seleccionado.";return;}
+ const valid=(key)=>a.filter(r=>Number.isFinite(r[key]));
+ let dist=valid("d"), vel=valid("v"), hum=valid("h"), qua=valid("q");
+ chart("distanceChart","Distancia",["fisico","simulacion"].map((o,i)=>({label:o==="fisico"?"Prototipo físico":"Simulación",color:i?"#83a94b":"#17633f",data:dist.filter(r=>r.origin===o).map(r=>({t:r.t,val:r.d}))})), "Distancia (m)");
+ chart("speedChart","Velocidad",["fisico","simulacion"].map((o,i)=>({label:o==="fisico"?"Prototipo físico":"Simulación",color:i?"#83a94b":"#17633f",data:vel.filter(r=>r.origin===o).map(r=>({t:r.t,val:r.v}))})), "Velocidad (m/s)");
+ chart("moistureChart","Humedad",["fisico","simulacion"].map((o,i)=>({label:o==="fisico"?"Prototipo físico":"Simulación",color:i?"#83a94b":"#17633f",data:hum.filter(r=>r.origin===o).map(r=>({t:r.t,val:r.h}))})), "Humedad (%)");
+ chart("flowChart","Caudal",["fisico","simulacion"].map((o,i)=>({label:o==="fisico"?"Prototipo físico":"Simulación",color:i?"#83a94b":"#17633f",data:qua.filter(r=>r.origin===o).map(r=>({t:r.t,val:r.q}))})), "Caudal (mL/min)");
+ let pts=dist.slice(0,Math.max(2,Math.min(+$("nodes").value,dist.length)));
+ $("linearResult").textContent=fmt(linear(ti,dist),4);
+ $("lagrangeResult").textContent=fmt(lagrange(ti,pts),4);
+ $("interpExplain").textContent=`Lagrange utiliza ${pts.length} nodos del conjunto filtrado. La estimación solo es confiable dentro del intervalo cubierto por las mediciones; evita extrapolar fuera de ese rango.`;
+ let f=t=>v0*t-target, end=Math.max(target/v0*2,dist.length?dist[dist.length-1].t:10);
+ $("bisectResult").textContent=fmt(bisect(f,0,end),4);$("secantResult").textContent=fmt(secant(f,0,end*.8),4);
+ let deriv=dist.length>1?(dist[dist.length-1].d-dist[0].d)/(dist[dist.length-1].t-dist[0].t):NaN;
+ $("derivResult").textContent=fmt(deriv,4);
+ let xx=vel.length>1?vel.map(r=>r.t):[], yy=vel.length>1?vel.map(r=>Number.isFinite(r.v)?r.v:v0):[];
+ $("trapResult").textContent=fmt(xx.length>1?trap(xx,yy):NaN,4);
+ let qx=qua.map(r=>r.t), qy=qua.map(r=>r.q/60);
+ $("waterResult").textContent=fmt(qx.length>1?trap(qx,qy):NaN,3);
+ $("integrationExplain").textContent=`La derivada promedio se aproxima mediante [d(t₂) − d(t₁)] / (t₂ − t₁). La regla del trapecio estima ∫v(t)dt y ∫caudal(t)dt.`;
+ $("dataBody").innerHTML=a.slice(0,100).map(r=>`<tr><td>${r.origin}</td><td>${fmt(r.t,2)}</td><td>${fmt(r.d,3)}</td><td>${fmt(r.v,3)}</td><td>${fmt(r.h,2)}</td><td>${fmt(r.q,2)}</td></tr>`).join("")||'<tr><td colspan="6">Sin datos.</td></tr>';
+ $("status").textContent=`${a.length} registros seleccionados · ${new Set(a.map(r=>r.origin)).size} origen(es).`;
+}
+$("csvFile").addEventListener("change",async e=>{let f=e.target.files[0];if(!f)return;try{rows=csvParse(await f.text());$("status").textContent=`Archivo cargado: ${f.name} · ${rows.length} registros.`;analyze();}catch(err){alert(err.message)}});
+$("demoBtn").onclick=demo;$("analyzeBtn").onclick=analyze;
+$("sampleBtn").onclick=()=>download("robot_sembrador_ejemplo.csv","origen,tiempo_s,distancia_m,velocidad_m_s,humedad_pct,caudal_ml_min\nfisico,0,0,0.23,22,112\nfisico,2,0.47,0.24,24,116\nfisico,4,0.91,0.22,25,118\nsimulacion,0,0,0.25,22,120\nsimulacion,2,0.5,0.25,24.5,120\nsimulacion,4,1,0.25,27,120\n");
+$("exportBtn").onclick=()=>{let a=selected();let head="origen,tiempo_s,distancia_m,velocidad_m_s,humedad_pct,caudal_ml_min\n";let body=a.map(r=>[r.origin,r.t,r.d,r.v??"",r.h??"",r.q??""].join(",")).join("\n");download("resumen_robot_sembrador.csv",head+body);};
+function download(name,content){let blob=new Blob([content],{type:"text/csv;charset=utf-8"});let url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+["speed","spacing","flow","target","interpTime","origin","nodes","phase"].forEach(id=>$(id).addEventListener("change",()=>{if(rows.length)analyze()}));
+
+// Simulación visual del desplazamiento a partir de la configuración y los registros.
+let robotRAF=null, robotRunning=false, robotStart=0, robotElapsed=0, robotDistance=0, robotDuration=0, robotMaxDistance=0;
+function robotConfig(){
+ const cfgSpeed=Math.max(.01,Number($("speed").value)||.25);
+ const cfgTarget=Math.max(.1,Number($("target").value)||5);
+ const cfgSpacing=Math.max(.01,Number($("spacing").value)||20)/100;
+ const cfgFlow=Math.max(0,Number($("flow").value)||0);
+ const selectedRows=selected();
+ const measured=selectedRows.filter(r=>Number.isFinite(r.d)&&Number.isFinite(r.t));
+ const hasMeasured=measured.length>=2;
+ const maxMeasured=hasMeasured?Math.max(...measured.map(r=>r.d)):0;
+ const maxDistance=maxMeasured>0?maxMeasured:cfgTarget;
+ const duration=hasMeasured?Math.max(measured[measured.length-1].t,0.1):maxDistance/cfgSpeed;
+ return {cfgSpeed,cfgTarget,cfgSpacing,cfgFlow,measured,hasMeasured,maxDistance,duration};
+}
+function positionFromTime(t,c){
+ if(c.hasMeasured){
+  const m=c.measured;
+  if(t<=m[0].t)return m[0].d;
+  for(let i=0;i<m.length-1;i++){
+   if(t<=m[i+1].t){let f=(t-m[i].t)/(m[i+1].t-m[i].t||1);return m[i].d+f*(m[i+1].d-m[i].d);}
+  }
+  return m[m.length-1].d;
+ }
+ return Math.min(c.maxDistance,c.cfgSpeed*t);
+}
+function renderRobot(t){
+ const c=robotConfig();
+ const stage=$("robotStage"), robot=$("robot");
+ const d=positionFromTime(t,c);
+ const pct=Math.max(0,Math.min(1,d/(c.maxDistance||1)));
+ robot.style.left=`calc(${5+pct*82}% - 56px)`;
+ $("robotProgress").style.width=(pct*100)+"%";
+ $("robotReadout").textContent=`Distancia: ${fmt(d,2)} m · Tiempo: ${fmt(t,2)} s`;
+ const seedCount=Math.floor(d/c.cfgSpacing);
+ ["seed1","seed2","seed3","seed4"].forEach((id,i)=>{let el=$(id);el.style.opacity=seedCount>i?"1":"0";});
+ const watering=c.cfgFlow>0 && robotRunning;
+ ["water1","water2","water3"].forEach((id,i)=>{let el=$(id);el.style.opacity=watering && (Math.floor(t*3)+i)%3===0?"1":"0";});
+ if(t>=c.duration){robotRunning=false;robotRAF=null;$("robotState").textContent="Estado: recorrido completado";$("startRobot").disabled=false;return;}
+}
+function robotFrame(ts){
+ if(!robotRunning)return;
+ if(!robotStart)robotStart=ts-robotElapsed*1000;
+ robotElapsed=(ts-robotStart)/1000;
+ const c=robotConfig();
+ const t=c.hasMeasured?Math.min(robotElapsed,c.duration):Math.min(robotElapsed,c.maxDistance/c.cfgSpeed);
+ renderRobot(t);
+ if(robotRunning)robotRAF=requestAnimationFrame(robotFrame);
+}
+$("startRobot").onclick=()=>{
+ if(robotRunning)return;
+ const c=robotConfig();
+ if(c.maxDistance<=0){alert("Configura una distancia objetivo mayor que cero o carga mediciones válidas.");return;}
+ if(robotElapsed>=c.duration)robotElapsed=0;
+ robotRunning=true;robotStart=0;$("robotState").textContent=c.hasMeasured?"Estado: siguiendo registros de sensores":"Estado: simulando con parámetros configurados";
+ $("startRobot").disabled=true;robotRAF=requestAnimationFrame(robotFrame);
+};
+$("pauseRobot").onclick=()=>{if(robotRunning){robotRunning=false;if(robotRAF)cancelAnimationFrame(robotRAF);robotRAF=null;$("robotState").textContent="Estado: pausado";$("startRobot").disabled=false;}};
+$("resetRobot").onclick=()=>{robotRunning=false;if(robotRAF)cancelAnimationFrame(robotRAF);robotRAF=null;robotElapsed=0;robotStart=0;renderRobot(0);$("robotState").textContent="Estado: listo para iniciar";$("startRobot").disabled=false;};
+const oldAnalyze=analyze;
+analyze=function(){oldAnalyze();if(typeof renderRobot==="function"&&!robotRunning){robotElapsed=0;renderRobot(0);$("robotState").textContent="Estado: parámetros actualizados";}};
+
+</script>
+</body></html>
